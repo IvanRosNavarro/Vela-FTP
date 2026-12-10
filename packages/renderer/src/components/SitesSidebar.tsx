@@ -232,6 +232,13 @@ export function SitesSidebar({ width, collapsed, onToggleCollapsed }: SitesSideb
     { kind: 'separator' },
     { label: 'Editar…', icon: <Pencil size={13} />, onSelect: () => openDialog({ kind: 'siteEditor', site }) },
     { label: 'Duplicar', icon: <Copy size={13} />, onSelect: () => void run('No se pudo duplicar', call(window.api.sites.duplicate(site.id))) },
+    // Solo con contraseña maestra: con el llavero, la app abierta bastaría para sacarlas.
+    ...(vault?.mode === 'master-password' && site.hasPassword
+      ? ([
+          { label: 'Copiar contraseña…', icon: <KeyRound size={13} />, onSelect: () => openDialog({ kind: 'secretAccess', action: { type: 'copy', site, what: 'password' } }) },
+          { label: 'Copiar datos de acceso…', icon: <KeyRound size={13} />, onSelect: () => openDialog({ kind: 'secretAccess', action: { type: 'copy', site, what: 'access' } }) },
+        ] satisfies MenuItem[])
+      : []),
     ...(site.projectId
       ? [{ label: 'Sacar del proyecto', icon: <FileInput size={13} />, onSelect: () => void run('No se pudo mover', call(window.api.sites.relocate(site.id, null, null, null))) }]
       : []),

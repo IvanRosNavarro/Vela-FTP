@@ -42,6 +42,7 @@ const MESSAGES: Partial<Record<AppErrorCode, string>> = {
   PROTOCOL: 'Respuesta inesperada del servidor',
   VAULT_LOCKED: 'Los secretos están bloqueados',
   INVALID_MASTER_PASSWORD: 'Contraseña maestra incorrecta',
+  MASTER_PASSWORD_REQUIRED: 'Hace falta una contraseña maestra para sacar contraseñas de la app',
   KEYCHAIN_UNAVAILABLE: 'No hay llavero del sistema: establece una contraseña maestra',
   BINARY_FILE: 'No es un fichero de texto',
   INVALID_INPUT: 'Datos no válidos',

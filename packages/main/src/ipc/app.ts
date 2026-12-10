@@ -1,11 +1,14 @@
-import { cp, mkdir, readdir, lstat, rename, stat } from 'node:fs/promises';
+import { cp, mkdir, readdir, lstat, rename, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { BrowserWindow, dialog, nativeImage, shell } from 'electron';
+import { BrowserWindow, app, clipboard, dialog, nativeImage, shell } from 'electron';
+import { logger } from 'vela-kit/logger';
 import {
   IPC_CHANNELS,
   IPC_EVENTS,
+  copySecretInputSchema,
   enqueueInputSchema,
+  exportSecretsInputSchema,
   jobIdsInputSchema,
   localDeleteInputSchema,
   localPathInputSchema,
@@ -34,6 +37,7 @@ import {
 } from '@vela-ftp/shared';
 import { v7 as uuidv7 } from 'uuid';
 import type { SecretStore } from '../security/SecretStore';
+import { accessText, buildSecretExport, exportFormatOf, type SiteWithSecrets } from '../security/secretExport';
 import { restoredSessionId } from '../storage/repositories/TransferJobsRepository';
 import type { SessionManager } from '../sessions/SessionManager';
 import { forgetSession, rememberSessionOwner, sessionsOfWindow } from '../sessions/windowSessions';
@@ -43,6 +47,9 @@ import type { SitesRepository } from '../storage/repositories/SitesRepository';
 import type { QueueMirror } from '../transfer/QueueMirror';
 import { TransferRequestError, type TransferHost } from '../transfer/TransferHost';
 import { broadcast, handle } from './handle';
+
+const CLIPBOARD_CLEAR_MS = 30_000;
+let clipboardTimer: NodeJS.Timeout | null = null;
 
 export interface AppIpcDeps {
   sites: SitesRepository;
@@ -176,6 +183,53 @@ export function registerAppHandlers(deps: AppIpcDeps): void {
     await secrets.setMasterPassword(current, next);
     vaultChanged();
     return null;
+  });
+
+  // Sacar secretos en claro de la app: siempre con la contraseña maestra recién
+  // escrita (aunque el almacén esté desbloqueado) y sin registrar su contenido.
+  handle(IPC_CHANNELS.VAULT_COPY_SECRET, copySecretInputSchema, async ({ siteId, masterPassword, what }) => {
+    const { wasLocked } = await secrets.verifyMasterPassword(masterPassword);
+    if (wasLocked) vaultChanged();
+    const site = sites.get(siteId);
+    const entry = { site, password: sites.getSecret(siteId, 'password'), passphrase: sites.getSecret(siteId, 'passphrase') };
+    if (entry.password === null) throw Object.assign(new Error('Este sitio no tiene contraseña guardada'), { code: 'ENOENT' });
+    const text = what === 'password' ? entry.password : accessText(entry);
+    clipboard.writeText(text);
+    // Se borra solo, y solo si nadie ha copiado otra cosa mientras tanto.
+    if (clipboardTimer) clearTimeout(clipboardTimer);
+    clipboardTimer = setTimeout(() => {
+      if (clipboard.readText() === text) clipboard.clear();
+      clipboardTimer = null;
+    }, CLIPBOARD_CLEAR_MS);
+    clipboardTimer.unref();
+    logger.info(`[vault] secreto de un sitio copiado al portapapeles (${what})`);
+    return { clearsInSeconds: CLIPBOARD_CLEAR_MS / 1000 };
+  });
+  handle(IPC_CHANNELS.VAULT_EXPORT_SECRETS, exportSecretsInputSchema, async ({ masterPassword, scope }, event) => {
+    const { wasLocked } = await secrets.verifyMasterPassword(masterPassword);
+    if (wasLocked) vaultChanged();
+    const entries: SiteWithSecrets[] = sites
+      .list()
+      .filter((s) => s.hasPassword || s.hasPassphrase)
+      .map((site) => ({ site, password: sites.getSecret(site.id, 'password'), passphrase: sites.getSecret(site.id, 'passphrase') }));
+    if (entries.length === 0) throw Object.assign(new Error('No hay contraseñas guardadas que exportar'), { code: 'ENOENT' });
+
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const options = {
+      title: 'Exportar contraseñas',
+      defaultPath: path.join(app.getPath('documents'), 'vela-ftp-contrasenas.csv'),
+      filters: [
+        { name: 'CSV', extensions: ['csv'] },
+        { name: 'JSON', extensions: ['json'] },
+      ],
+    };
+    const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
+    if (result.canceled || !result.filePath) return null;
+
+    // 0o600: el fichero queda en claro; que al menos solo lo lea su dueño.
+    await writeFile(result.filePath, buildSecretExport(entries, scope, exportFormatOf(result.filePath)), { encoding: 'utf8', mode: 0o600 });
+    logger.info(`[vault] ${entries.length} sitios exportados con sus secretos (${scope})`);
+    return { path: result.filePath, count: entries.length };
   });
 
   // ── Sesiones y operaciones remotas ──────────────────────────────────────

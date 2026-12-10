@@ -428,6 +428,13 @@ function SecuritySection() {
         <button className="vf-btn self-start" onClick={() => openDialog({ kind: 'masterPassword' })}>
           {vault?.mode === 'master-password' ? 'Cambiar o quitar la contraseña maestra…' : 'Establecer contraseña maestra…'}
         </button>
+        {vault?.mode === 'master-password' ? (
+          <button className="vf-btn self-start" onClick={() => openDialog({ kind: 'secretAccess', action: { type: 'export' } })}>
+            Exportar contraseñas…
+          </button>
+        ) : (
+          <p className="text-[11px] leading-relaxed text-[var(--vela-fg-muted)]">Con una contraseña maestra podrás copiar y exportar las contraseñas guardadas.</p>
+        )}
       </section>
       <section className="flex flex-col gap-2">
         <h3 className="vf-panel-title">Servidores de confianza</h3>

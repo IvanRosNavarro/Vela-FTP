@@ -89,3 +89,19 @@ export const masterPasswordInputSchema = z.object({
 });
 
 export const unlockInputSchema = z.object({ password: z.string().min(1).max(1024) });
+
+/** `passwords`: solo nombre y secretos. `full`: también servidor, usuario y clave. */
+export const secretExportScopeSchema = z.enum(['passwords', 'full']);
+export type SecretExportScope = z.output<typeof secretExportScopeSchema>;
+
+export const copySecretInputSchema = z.object({
+  siteId: id,
+  masterPassword: z.string().min(1).max(1024),
+  /** `password`: solo la contraseña. `access`: servidor, usuario y contraseña. */
+  what: z.enum(['password', 'access']),
+});
+
+export const exportSecretsInputSchema = z.object({
+  masterPassword: z.string().min(1).max(1024),
+  scope: secretExportScopeSchema,
+});

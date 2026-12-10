@@ -6,7 +6,7 @@ import { ImportFileZillaDialog } from './ImportFileZillaDialog';
 import { PaletteHost } from './PaletteHost';
 import { PreviewDialog } from './PreviewDialog';
 import { WelcomeDialog } from './WelcomeDialog';
-import { MasterPasswordDialog, HostKeyDialog, UnlockDialog } from './SecurityDialogs';
+import { MasterPasswordDialog, HostKeyDialog, SecretAccessDialog, UnlockDialog } from './SecurityDialogs';
 import { SettingsDialog } from './SettingsDialog';
 import { ConfirmDialog, PromptDialog } from './SimpleDialogs';
 import { SiteEditor } from './SiteEditor';
@@ -47,6 +47,8 @@ export function DialogHost() {
         return <UnlockDialog spec={top} onClose={onClose} />;
       case 'masterPassword':
         return <MasterPasswordDialog onClose={onClose} />;
+      case 'secretAccess':
+        return <SecretAccessDialog action={top.action} onClose={onClose} />;
       case 'chmod':
         return <ChmodDialog spec={top} onClose={onClose} />;
       case 'extract':

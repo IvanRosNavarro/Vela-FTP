@@ -96,6 +96,8 @@ const api: PreloadApi = {
     unlock: (password) => invoke(C.VAULT_UNLOCK, { password }),
     lock: () => invoke(C.VAULT_LOCK),
     setMasterPassword: (current, next) => invoke(C.VAULT_SET_MASTER_PASSWORD, { current, next }),
+    copySecret: (siteId, masterPassword, what) => invoke(C.VAULT_COPY_SECRET, { siteId, masterPassword, what }),
+    exportSecrets: (masterPassword, scope) => invoke(C.VAULT_EXPORT_SECRETS, { masterPassword, scope }),
   },
 
   sessions: {
