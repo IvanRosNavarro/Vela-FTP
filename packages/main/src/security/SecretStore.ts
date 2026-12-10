@@ -31,6 +31,13 @@ export class InvalidMasterPasswordError extends Error {
   }
 }
 
+export class MasterPasswordRequiredError extends Error {
+  constructor() {
+    super('Esta operación exige tener una contraseña maestra establecida');
+    this.name = 'MasterPasswordRequiredError';
+  }
+}
+
 export class KeychainUnavailableError extends Error {
   constructor() {
     super('El llavero del sistema no está disponible: establece una contraseña maestra');
@@ -152,6 +159,22 @@ export class SecretStore {
     } catch {
       throw new InvalidMasterPasswordError();
     }
+  }
+
+  /**
+   * Exige la contraseña maestra aunque el almacén ya esté desbloqueado: es la
+   * puerta para sacar secretos en claro de la app (copiar, exportar). Solo con
+   * contraseña maestra; con el llavero cualquiera con la app abierta pasaría.
+   * Si estaba bloqueado, queda desbloqueado, como con `unlock`.
+   */
+  async verifyMasterPassword(password: string): Promise<{ wasLocked: boolean }> {
+    if (this.getMeta(META.mode) !== 'master-password') throw new MasterPasswordRequiredError();
+    const wasLocked = this.dataKey === null;
+    const previous = this.dataKey;
+    await this.unlock(password);
+    // El unlock reemplaza la clave por una copia nueva: la anterior ya no sirve.
+    previous?.fill(0);
+    return { wasLocked };
   }
 
   lock(): void {

@@ -23,6 +23,7 @@ export type DialogSpec =
     }
   | { kind: 'unlock'; resolve: (unlocked: boolean) => void }
   | { kind: 'masterPassword' }
+  | { kind: 'secretAccess'; action: { type: 'copy'; site: Site; what: 'password' | 'access' } | { type: 'export' } }
   | { kind: 'conflict'; info: ConflictInfo }
   | { kind: 'chmod'; sessionId: string; path: string; mode: number | null }
   | { kind: 'extract'; paneKey: PaneKey; entry: RemoteEntry }

@@ -163,6 +163,92 @@ export function UnlockDialog({ spec, onClose }: { spec: Unlock; onClose: () => v
   );
 }
 
+type SecretAction = Extract<DialogSpec, { kind: 'secretAccess' }>['action'];
+
+/** Pide la contraseña maestra para copiar o exportar contraseñas en claro. */
+export function SecretAccessDialog({ action, onClose }: { action: SecretAction; onClose: () => void }) {
+  const [password, setPassword] = useState('');
+  const [scope, setScope] = useState<'passwords' | 'full'>('passwords');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const exporting = action.type === 'export';
+
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      if (action.type === 'copy') {
+        const { clearsInSeconds } = await call(window.api.vault.copySecret(action.site.id, password, action.what));
+        toast(`${action.what === 'password' ? 'Contraseña copiada' : 'Datos de acceso copiados'}. Se borrará del portapapeles en ${clearsInSeconds} s`, 'success');
+      } else {
+        const result = await call(window.api.vault.exportSecrets(password, scope));
+        if (!result) {
+          // Canceló el diálogo de guardar: se queda aquí por si quiere reintentarlo.
+          setBusy(false);
+          return;
+        }
+        toast(`${result.count} sitios exportados a ${result.path}`, 'success');
+      }
+      onClose();
+    } catch (err) {
+      setError(err instanceof AppError && err.code === 'INVALID_MASTER_PASSWORD' ? 'Contraseña incorrecta' : errorText(err));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      title={exporting ? 'Exportar contraseñas' : action.type === 'copy' && action.what === 'password' ? 'Copiar contraseña' : 'Copiar datos de acceso'}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="vf-btn" onClick={onClose}>
+            Cancelar
+          </button>
+          <button className="vf-btn-primary" disabled={!password || busy} onClick={() => void submit()}>
+            {exporting ? 'Exportar…' : 'Copiar'}
+          </button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <p className="leading-relaxed text-[var(--vela-fg-muted)]">
+          {action.type === 'copy'
+            ? `Escribe la contraseña maestra para copiar los datos de «${action.site.name}».`
+            : 'Escribe la contraseña maestra para exportar las contraseñas guardadas.'}
+        </p>
+        {exporting && (
+          <fieldset className="flex flex-col gap-1">
+            <label className="flex items-center gap-2">
+              <input type="radio" name="scope" checked={scope === 'passwords'} onChange={() => setScope('passwords')} />
+              Solo contraseñas (nombre del sitio y contraseña)
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="radio" name="scope" checked={scope === 'full'} onChange={() => setScope('full')} />
+              Todo (servidor, usuario, contraseña y clave)
+            </label>
+          </fieldset>
+        )}
+        <label className="vf-label">
+          Contraseña maestra
+          <input
+            className="vf-input"
+            type="password"
+            autoFocus
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && password && !busy) void submit();
+            }}
+          />
+        </label>
+        {exporting && <p className="text-[var(--vela-warning)]">El fichero se guarda sin cifrar. Bórralo en cuanto lo hayas usado.</p>}
+        {error && <p className="text-[var(--vela-danger)]">{error}</p>}
+      </div>
+    </Modal>
+  );
+}
+
 export function MasterPasswordDialog({ onClose }: { onClose: () => void }) {
   const vault = useSitesStore((s) => s.vault);
   const hasMaster = vault?.mode === 'master-password';

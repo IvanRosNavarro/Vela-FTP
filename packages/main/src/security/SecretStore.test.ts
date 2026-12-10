@@ -3,6 +3,7 @@ import { createTestDb } from '../test/createTestDb';
 import {
   InvalidMasterPasswordError,
   KeychainUnavailableError,
+  MasterPasswordRequiredError,
   SecretStore,
   VaultLockedError,
   type KeychainWrapper,
@@ -59,6 +60,28 @@ describe('SecretStore', () => {
     expect(cold.decrypt(blob)).toBe('ftp-pass');
     cold.lock();
     expect(() => cold.encrypt('x')).toThrow(VaultLockedError);
+  });
+
+  it('verifyMasterPassword exige la contraseña aunque esté desbloqueado', async () => {
+    const db = createTestDb();
+    const store = new SecretStore(db, fakeKeychain(), FAST_KDF);
+    store.initialize();
+    // Con el llavero no hay contraseña maestra que verificar: no se puede sacar nada.
+    await expect(store.verifyMasterPassword('lo-que-sea')).rejects.toThrow(MasterPasswordRequiredError);
+
+    const blob = store.encrypt('dato');
+    await store.setMasterPassword(null, 'maestra-larga');
+    expect(store.status().locked).toBe(false);
+    await expect(store.verifyMasterPassword('otra')).rejects.toThrow(InvalidMasterPasswordError);
+    // Equivocarse no bloquea ni estropea la clave en memoria.
+    expect(store.decrypt(blob)).toBe('dato');
+    await expect(store.verifyMasterPassword('maestra-larga')).resolves.toEqual({ wasLocked: false });
+    expect(store.decrypt(blob)).toBe('dato');
+
+    store.lock();
+    await expect(store.verifyMasterPassword('maestra-larga')).resolves.toEqual({ wasLocked: true });
+    expect(store.status().locked).toBe(false);
+    expect(store.decrypt(blob)).toBe('dato');
   });
 
   it('cambiar o quitar la contraseña maestra conserva los secretos', async () => {

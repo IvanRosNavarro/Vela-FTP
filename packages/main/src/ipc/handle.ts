@@ -4,7 +4,7 @@ import { NotFoundError, fail, ok, validatePayload, type IpcResponse } from 'vela
 import { logger } from 'vela-kit/logger';
 import type { z } from 'zod';
 import { BinaryFileError } from '../files/EditorManager';
-import { InvalidMasterPasswordError, KeychainUnavailableError, VaultLockedError } from '../security/SecretStore';
+import { InvalidMasterPasswordError, KeychainUnavailableError, MasterPasswordRequiredError, VaultLockedError } from '../security/SecretStore';
 import { TransferRequestError } from '../transfer/TransferHost';
 import { isTrustedSender } from './guard';
 
@@ -16,6 +16,7 @@ export function toErrorResponse(err: unknown, channel: string): AppIpcResponse<n
   if (err instanceof VaultLockedError) return fail('VAULT_LOCKED');
   if (err instanceof BinaryFileError) return fail('BINARY_FILE', { name: err.fileName });
   if (err instanceof InvalidMasterPasswordError) return fail('INVALID_MASTER_PASSWORD');
+  if (err instanceof MasterPasswordRequiredError) return fail('MASTER_PASSWORD_REQUIRED');
   if (err instanceof KeychainUnavailableError) return fail('KEYCHAIN_UNAVAILABLE');
   if (err instanceof NotFoundError) return fail('NOT_FOUND', { entity: err.entity, id: err.id });
   if (err instanceof Error && err.name === 'InvalidShortcutRequestError') return fail('INVALID_INPUT', { message: err.message });

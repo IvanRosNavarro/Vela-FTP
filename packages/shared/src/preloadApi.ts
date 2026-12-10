@@ -15,6 +15,7 @@ import type {
   LocalEntry,
   LocalRoot,
   PreparedDragFile,
+  SecretExportScope,
   SessionInfo,
   SettingKey,
   SettingValue,
@@ -113,6 +114,10 @@ export interface VaultApi {
   unlock(password: string): Promise<AppResponse<null>>;
   lock(): Promise<AppResponse<null>>;
   setMasterPassword(current: string | null, next: string | null): Promise<AppResponse<null>>;
+  /** Copia al portapapeles (lo hace main: el secreto no pasa por el renderer). */
+  copySecret(siteId: string, masterPassword: string, what: 'password' | 'access'): Promise<AppResponse<{ clearsInSeconds: number }>>;
+  /** Pide dónde guardar y escribe el fichero; `null` si el usuario cancela. */
+  exportSecrets(masterPassword: string, scope: SecretExportScope): Promise<AppResponse<{ path: string; count: number } | null>>;
 }
 
 export interface TrustInput {

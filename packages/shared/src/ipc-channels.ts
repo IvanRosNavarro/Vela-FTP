@@ -57,6 +57,8 @@ export const IPC_CHANNELS = {
   VAULT_UNLOCK: 'vault:unlock',
   VAULT_LOCK: 'vault:lock',
   VAULT_SET_MASTER_PASSWORD: 'vault:set-master-password',
+  VAULT_COPY_SECRET: 'vault:copy-secret',
+  VAULT_EXPORT_SECRETS: 'vault:export-secrets',
 
   SESSION_OPEN: 'session:open',
   SESSION_CLOSE: 'session:close',
@@ -186,5 +188,6 @@ export type AppErrorCode =
   | TransferErrorCode
   | 'VAULT_LOCKED'
   | 'INVALID_MASTER_PASSWORD'
+  | 'MASTER_PASSWORD_REQUIRED'
   | 'KEYCHAIN_UNAVAILABLE'
   | 'BINARY_FILE';
